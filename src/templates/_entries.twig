@@ -81,6 +81,9 @@
                             <a href="{{ url('wheelform/entry/' ~ entry.id)}}">
                                 {{ "View" | t('wheelform') }}
                             </a>
+                            {% if entry.getEmailError() %}
+                                <span class="wheelform-email-failed error">{{ 'Email not sent'|t('wheelform') }}</span>
+                            {% endif %}
                         </td>
                         {% if headerFields is not empty %}
                             {% for field in headerFields %}

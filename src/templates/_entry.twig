@@ -45,6 +45,17 @@
 <input type="hidden" name="read_status" value="0">
 <input type="hidden" name="entry_id" value="{{ entry.id }}">
 
+{% if entry.getEmailError() %}
+<div class="wheelform-email-failed" role="alert">
+    <p><strong class="error">{{ 'The email of this entry was not sent.'|t('wheelform') }}</strong></p>
+    <p>{{ entry.getEmailError()|nl2br }}</p>
+    <button type="button" class="btn formsubmit"
+        data-action="wheelform/entries/resend-email"
+        data-redirect="{{ url('wheelform/entry/' ~ entry.id)|hash }}">{{ 'Send again'|t('wheelform') }}</button>
+</div>
+<hr>
+{% endif %}
+
 <div class="tableview">
     {% if messageValues is not empty %}
         <table class="data fullwidth">

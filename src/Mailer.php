@@ -8,7 +8,6 @@ use craft\mail\Message as MailMessage;
 use wheelform\events\SendEvent;
 use wheelform\db\Form;
 use wheelform\helpers\TagHelper;
-use yii\base\InvalidConfigException;
 use yii\base\Component;
 
 
@@ -32,6 +31,10 @@ class Mailer extends Component
 
     protected $message = null;
 
+    private array $_failures = [];
+
+    private ?array $_only = null;
+
     public function __construct()
     {
         $config = Craft::$app->getConfig();
@@ -41,13 +44,64 @@ class Mailer extends Component
         }
     }
 
-    public function send(Form $form, array $message): bool
+    /**
+     * Sends the emails of a submission. Problems are logged and never thrown, see getFailures()
+     * @param Form $form
+     * @param array $message
+     * @param string[]|null $only send only to these recipients
+     * @return bool false if any email could not be sent
+     */
+    public function send(Form $form, array $message, ?array $only = null): bool
     {
-        // Get the plugin settings and make sure they validate before doing anything
-        $settings = Plugin::getInstance()->getSettings();
-        if (!$settings->validate()) {
-            throw new InvalidConfigException(Craft::t('wheelform', "Plugin settings need to be configured."));
+        $this->_failures = [];
+        $this->_only = $only;
+
+        try {
+            $this->sendEmails($form, $message);
+        } catch (\Throwable $e) {
+            $this->_fail('', $e);
         }
+
+        return empty($this->_failures);
+    }
+
+    /**
+     * Emails of the last send() that failed
+     * @return array<string, string> error by recipient, the recipient is empty if the email could not be created
+     */
+    public function getFailures(): array
+    {
+        return $this->_failures;
+    }
+
+    protected function deliver(MailMessage $mailMessage, string $recipient): void
+    {
+        $recipient = trim($recipient);
+        if ($this->_only !== null && ! in_array($recipient, $this->_only, true)) {
+            return;
+        }
+
+        try {
+            $mailMessage->error = null;
+            $mailMessage->setTo($recipient);
+            if (! Craft::$app->getMailer()->send($mailMessage)) {
+                $this->_fail($recipient, $mailMessage->error);
+            }
+        } catch (\Throwable $e) {
+            $this->_fail($recipient, $e);
+        }
+    }
+
+    private function _fail(string $recipient, ?\Throwable $e): void
+    {
+        $error = $e?->getMessage() ?: Craft::t('wheelform', 'The email could not be sent.');
+        $this->_failures[$recipient] = $error;
+        Craft::error('Wheelform email' . ($recipient === '' ? '' : " to $recipient") . " failed: $error", __METHOD__);
+    }
+
+    protected function sendEmails(Form $form, array $message): void
+    {
+        $settings = Plugin::getInstance()->getSettings();
 
         $this->form = $form;
         $this->message = $message;
@@ -58,19 +112,19 @@ class Mailer extends Component
         // Grab any "to" emails set in the form settings.
         $to_emails = StringHelper::split($this->form->to_email);
         $mailMessage = new MailMessage();
-        $mailer = Craft::$app->getMailer();
         $text = '';
         $from = null;
 
         if(! empty($this->config['forms'][$this->form->id]['from'])) {
             $from = $this->config['forms'][$this->form->id]['from'];
         } else {
-            $from_email = $settings->from_email;
+            // Without an address the email is sent from the one in Settings → Email
+            $from_email = $settings->from_email ?: null;
             $from_name = empty($settings->from_name) ? ""  : $settings->from_name;
 
             $from = $from_email;
 
-            if(!empty($from_name)) {
+            if(!empty($from_name) && !empty($from_email)) {
                 $from = [
                     $from_email => $from_name
                 ];
@@ -111,7 +165,7 @@ class Mailer extends Component
                             $attachment = json_decode($m['value']);
                             if (!empty($attachment)) {
                                 // Only Attach files that are stored locally
-                                if (!empty($attachment->filePath) && empty($this->config['forms'][$this->form->id]['skip_attachments'])) {
+                                if (!empty($attachment->filePath) && is_file($attachment->filePath) && empty($this->config['forms'][$this->form->id]['skip_attachments'])) {
                                     $mailMessage->attach($attachment->filePath, [
                                         'fileName' => $attachment->name,
                                         'contentType' => FileHelper::getMimeType($attachment->filePath),
@@ -158,7 +212,9 @@ class Mailer extends Component
 
         $beforeEvent->subject = TagHelper::replacePlaseholders($beforeEvent->subject, $tags);
 
-        $mailMessage->setFrom($beforeEvent->from);
+        if (! empty($beforeEvent->from)) {
+            $mailMessage->setFrom($beforeEvent->from);
+        }
         $mailMessage->setSubject($beforeEvent->subject);
         $mailMessage->setTextBody($text);
         $mailMessage->setHtmlBody($html_body);
@@ -167,16 +223,8 @@ class Mailer extends Component
             $mailMessage->setReplyTo($beforeEvent->reply_to);
         }
 
-        if(is_array($beforeEvent->to)) {
-            foreach ($beforeEvent->to as $to_email) {
-                $to_email = trim($to_email);
-                $mailMessage->setTo($to_email);
-                $mailer->send($mailMessage);
-            }
-        } else {
-            $to_email = trim($beforeEvent->to);
-            $mailMessage->setTo($to_email);
-            $mailer->send($mailMessage);
+        foreach ((array) $beforeEvent->to as $to_email) {
+            $this->deliver($mailMessage, $to_email);
         }
 
         $afterEvent = new SendEvent([
@@ -199,7 +247,7 @@ class Mailer extends Component
                 }
 
                 if(! empty($field->options['is_user_notification_field'])) {
-                    $notificationTo = $beforeEvent->message[$field->name]['value'];
+                    $notificationTo = $beforeEvent->message[$field->name]['value'] ?? '';
                 }
             }
 
@@ -229,16 +277,15 @@ class Mailer extends Component
                 $notificationHtml = $this->getNotificationHtml($beforeEvent->message, $notificationText);
 
                 $userNotification = new MailMessage();
-                $userNotification->setFrom($afterEvent->from);
+                if (! empty($afterEvent->from)) {
+                    $userNotification->setFrom($afterEvent->from);
+                }
                 $userNotification->setSubject($notificationSubject);
                 $userNotification->setTextBody($notificationText);
                 $userNotification->setHtmlBody($notificationHtml);
-                $userNotification->setTo($notificationTo);
-                $mailer->send($userNotification);
+                $this->deliver($userNotification, $notificationTo);
             }
         }
-
-        return true;
     }
 
     protected function getReplyToEmail()

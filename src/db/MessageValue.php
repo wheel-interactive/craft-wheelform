@@ -15,6 +15,17 @@ use yii\base\ErrorException;
 use wheelform\Plugin;
 
 //Using Active Record because it extends Models.
+/**
+ * @property int $id
+ * @property int $message_id
+ * @property int $field_id
+ * @property mixed $value
+ * @property FormField $field
+ * @property Message $message
+ * @property string $dateCreated
+ * @property string $dateUpdated
+ * @property string $uid
+ */
 class MessageValue extends BaseActiveRecord
 {
     public static function tableName()
@@ -107,6 +118,9 @@ class MessageValue extends BaseActiveRecord
             $file = json_decode($this->value);
             if(! empty($file->assetId)) {
                 $asset = Craft::$app->getAssets()->getAssetById($file->assetId);
+                if (! $asset) {
+                    return Craft::t('wheelform', '{name} (file removed)', ['name' => $file->name ?? '']);
+                }
                 $title = Html::encode($asset->title);
                 $url = $asset->getUrl();
                 if($url) {
@@ -133,17 +147,49 @@ class MessageValue extends BaseActiveRecord
         return parent::beforeValidate();
     }
 
-    public function afterValidate()
+    /**
+     * Stores the uploaded file. Call it once the whole submission is valid.
+     * @return bool false if the file could not be stored, the error is added to the value
+     */
+    public function storeUpload(): bool
     {
-        if(! $this->hasErrors() && ! empty($this->value) && $this->field->type == FormField::FILE_SCENARIO) {
-            $this->value = $this->uploadFile();
+        if (! $this->value instanceof UploadedFile) {
+            return true;
         }
 
-        parent::afterValidate();
+        try {
+            $this->value = $this->uploadFile();
+        } catch (\Throwable $exception) {
+            Craft::error('An error occurred when saving an asset: ' . $exception->getMessage(), __METHOD__);
+            Craft::$app->getErrorHandler()->logException($exception);
+            $this->addError('value', $this->field->getLabel().Craft::t('wheelform', ' could not be uploaded, please try again.'));
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Deletes the stored file of a submission that was not accepted
+     */
+    public function discardUpload(): void
+    {
+        if ($this->field->type != FormField::FILE_SCENARIO || ! is_string($this->value)) {
+            return;
+        }
+
+        $file = json_decode($this->value);
+        if (! empty($file->assetId)) {
+            Craft::$app->getElements()->deleteElementById($file->assetId, Asset::class, null, true);
+        }
     }
 
     public function beforeSave($insert)
     {
+        if (! $this->storeUpload()) {
+            return false;
+        }
+
         if($this->field->type == FormField::CHECKBOX_SCENARIO && ! empty($this->value)) {
             $this->value = implode(', ', $this->value);
         } elseif ($this->field->type == FormField::SELECT_SCENARIO && (bool)$this->field->options['multiple']) {
@@ -157,66 +203,57 @@ class MessageValue extends BaseActiveRecord
         return parent::beforesave($insert);
     }
 
-    protected function uploadFile()
+    /**
+     * @return string JSON with the name, asset and server path of the stored file
+     */
+    protected function uploadFile(): string
     {
-        $plugin = Plugin::getInstance();
-        $settings = $plugin->getSettings();
-        $folder_id = empty($settings->volume_id) ? NULL : $settings->volume_id;
+        $folder_id = Plugin::getInstance()->getSettings()->volume_id;
+        $filename = $this->value->name;
+        $tempPath = $this->_getUploadedFileTempPath($this->value);
+        $filePath = NULL;
+        $assetId = NULL;
+        $assetUrl = NULL;
 
-        try {
-            $filename = $this->value->name;
-            $tempPath = $this->_getUploadedFileTempPath($this->value);
-            $filePath = NULL;
-            $assetId = NULL;
-            $assetUrl = NULL;
+        // folder to upload files has been selected
+        if (! empty($folder_id) && is_numeric($folder_id)) {
+            // Save file in the folder / Volume selected
+            $folder = Craft::$app->getAssets()->getRootFolderByVolumeId($folder_id);
+            if (!$folder) {
+                throw new BadRequestHttpException('The target folder provided for uploading is not valid');
+            }
+            $tempName = $this->value->baseName . '_'. uniqid() .'.' . $this->value->extension;
 
-            // folder to upload files has been selected
-            if (is_numeric($folder_id)) {
-                // Save file in the folder / Volume selected
-                $assets = Craft::$app->getAssets();
-                $folder = $assets->getRootFolderByVolumeId($folder_id);
-                if (!$folder) {
-                    throw new BadRequestHttpException('The target folder provided for uploading is not valid');
-                }
-                $tempName = $this->value->baseName . '_'. uniqid() .'.' . $this->value->extension;
-                $filename = Assets::prepareAssetName($tempName);
-
-                $asset = new Asset();
-                $asset->setScenario(Asset::SCENARIO_CREATE);
-                $asset->tempFilePath = $tempPath;
-                $asset->filename = $filename;
-                $asset->newFolderId = $folder->id;
-                $asset->volumeId = $folder->volumeId;
-                $asset->avoidFilenameConflicts = true;
-                $result = Craft::$app->getElements()->saveElement($asset);
-                if($result) {
-                    $fileSystem = $asset->getVolume()->getFs();
-                    $filename = $asset->filename;
-                    $assetId = $asset->id;
-                    $assetUrl = $asset->getUrl();
-                    // Local volume storage
-                    if ($fileSystem instanceof LocalFsInterface) {
-                        $filePath = FileHelper::normalizePath($fileSystem->getRootPath() . DIRECTORY_SEPARATOR . $asset->filename);
-                    }
-                }
-            } else {
-                // No folder to save the file was selected, use the temp_folder path to attach the file to email
-                $filePath = $tempPath;
+            $asset = new Asset();
+            $asset->setScenario(Asset::SCENARIO_CREATE);
+            $asset->tempFilePath = $tempPath;
+            $asset->filename = Assets::prepareAssetName($tempName);
+            $asset->newFolderId = $folder->id;
+            $asset->volumeId = $folder->volumeId;
+            $asset->avoidFilenameConflicts = true;
+            if (! Craft::$app->getElements()->saveElement($asset)) {
+                throw new UploadFailedException(0, implode(' ', $asset->getFirstErrors()));
             }
 
-        } catch (\Throwable $exception) {
-            Craft::error('An error occurred when saving an asset: ' . $exception->getMessage(), __METHOD__);
-            Craft::$app->getErrorHandler()->logException($exception);
-            return $exception->getMessage();
+            $fileSystem = $asset->getVolume()->getFs();
+            $filename = $asset->filename;
+            $assetId = $asset->id;
+            $assetUrl = $asset->getUrl();
+            // Local volume storage
+            if ($fileSystem instanceof LocalFsInterface) {
+                $filePath = FileHelper::normalizePath($fileSystem->getRootPath() . DIRECTORY_SEPARATOR . $asset->getVolume()->getSubpath() . $asset->getPath());
+            }
+        } else {
+            // No folder to save the file was selected, use the temp_folder path to attach the file to email
+            $filePath = $tempPath;
         }
 
-        $fileModel = new \stdClass();
-        $fileModel->name = $filename;
-        $fileModel->filePath = $filePath;
-        $fileModel->assetId = $assetId;
-        $fileModel->assetUrl = $assetUrl;
-
-        return json_encode($fileModel);
+        return json_encode([
+            'name' => $filename,
+            'filePath' => $filePath,
+            'assetId' => $assetId,
+            'assetUrl' => $assetUrl,
+        ]);
     }
 
     protected function _getUploadedFileTempPath(UploadedFile $uploadedFile)

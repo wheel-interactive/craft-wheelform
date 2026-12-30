@@ -5,6 +5,17 @@ use Craft;
 use craft\helpers\DateTimeHelper;
 
 //Using Active Record because it extends Models.
+/**
+ * @property int $id
+ * @property int $form_id
+ * @property int $read
+ * @property string|null $options
+ * @property Form $form
+ * @property MessageValue[] $value
+ * @property \DateTime|string $dateCreated
+ * @property string $dateUpdated
+ * @property string $uid
+ */
 class Message extends BaseActiveRecord
 {
 
@@ -40,6 +51,60 @@ class Message extends BaseActiveRecord
     {
         return $this->hasMany(FormField::class, ['id' => 'field_id'])
             ->via('value');
+    }
+
+    /**
+     * Emails of this entry that could not be sent
+     * @return array<string, string> error by recipient, the recipient is empty if the email could not be created
+     */
+    public function getEmailFailures(): array
+    {
+        $options = json_decode((string) $this->options, true);
+
+        return $options['email_failures'] ?? [];
+    }
+
+    public function setEmailFailures(array $failures): void
+    {
+        $options = json_decode((string) $this->options, true) ?: [];
+        unset($options['email_failures']);
+        if (! empty($failures)) {
+            $options['email_failures'] = $failures;
+        }
+
+        $this->options = empty($options) ? null : json_encode($options);
+    }
+
+    public function getEmailError(): ?string
+    {
+        $failures = $this->getEmailFailures();
+        if (empty($failures)) {
+            return null;
+        }
+
+        return implode("\n", array_map(
+            fn($recipient, $error) => ($recipient === '' ? '' : $recipient . ': ') . $error,
+            array_keys($failures),
+            $failures
+        ));
+    }
+
+    /**
+     * Saved values in the format the Mailer needs
+     */
+    public function getMailerValues(): array
+    {
+        $values = [];
+        foreach ($this->getValue()->with('field')->all() as $value) {
+            $field = $value->field;
+            $values[$field->name] = [
+                'label' => $field->getLabel(),
+                'type' => $field->type,
+                'value' => $field->type === FormField::LIST_SCENARIO ? json_decode((string) $value->value, true) : $value->value,
+            ];
+        }
+
+        return $values;
     }
 
     public static function getUnreadCount()

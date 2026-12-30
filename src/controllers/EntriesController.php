@@ -12,6 +12,7 @@ use wheelform\db\FormField;
 use wheelform\db\Message;
 use wheelform\db\MessageValue;
 use wheelform\helpers\ExportHelper;
+use wheelform\Plugin;
 use wheelform\widgets\LinkPager;
 
 
@@ -164,6 +165,37 @@ class EntriesController extends Controller
 
         return $this->redirectToPostedUrl();
 
+    }
+
+    public function actionResendEmail()
+    {
+        $this->requirePostRequest();
+
+        $request = Craft::$app->getRequest();
+        $entry = $this->findEntry($request->getRequiredBodyParam('entry_id'));
+        $failures = $entry->getEmailFailures();
+
+        if (! empty($failures)) {
+            // Only the recipients that did not get it, or everyone if the email could not be created
+            $only = array_key_exists('', $failures) ? null : array_map('strval', array_keys($failures));
+            $mailer = Plugin::getInstance()->getMailer();
+            $mailer->send($entry->form, $entry->getMailerValues(), $only);
+            $entry->setEmailFailures($mailer->getFailures());
+            $entry->save(false);
+        }
+
+        $error = $entry->getEmailError();
+        if ($request->getAcceptsJson()) {
+            return $this->asJson(['success' => $error === null, 'error' => $error]);
+        }
+
+        if ($error === null) {
+            Craft::$app->getSession()->setNotice(Craft::t('wheelform', 'Email sent.'));
+        } else {
+            Craft::$app->getSession()->setError(Craft::t('wheelform', 'The email could not be sent.'));
+        }
+
+        return $this->redirectToPostedUrl($entry);
     }
 
     public function actionDeleteEntry()

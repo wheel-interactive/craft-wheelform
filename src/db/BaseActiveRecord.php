@@ -5,6 +5,11 @@ use craft\helpers\StringHelper;
 use craft\helpers\Db;
 use yii\db\ActiveRecord;
 
+/**
+ * @property string $dateCreated
+ * @property string $dateUpdated
+ * @property string $uid
+ */
 class BaseActiveRecord extends ActiveRecord
 {
     /**

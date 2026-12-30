@@ -155,6 +155,15 @@ class MessageController extends BaseController
             }
         }
 
+        // Files are only stored once every field is valid
+        if (empty($errors)) {
+            foreach ($entryValues as $messageValue) {
+                if (! $messageValue->storeUpload()) {
+                    $errors[$messageValue->field->name] = $messageValue->getErrors('value');
+                }
+            }
+        }
+
         //Trigger Event to allow plugins to do custom validation to the values
         $event = new MessageEvent([
             'form_id' => $this->formModel->id,
@@ -166,23 +175,8 @@ class MessageController extends BaseController
         $errors = $event->errors;
 
         if (! empty($errors)) {
-            $response = [
-                'values' => $request->post(),
-                'errors' => $errors,
-                'wheelformErrors' => $errors,
-                'success' => false,
-            ];
-
-            if ($request->isAjax) {
-                return $this->asJson($response);
-            } else {
-                Craft::$app->getUrlManager()->setRouteParams([
-                    'variables' => $response,
-                ]);
-                // Set errors for next session
-                (new FormService(['id' => $form_id]))->setErrors($errors);
-                return null;
-            }
+            $this->_discardUploads($event->message);
+            return $this->_errorResponse($errors);
         }
 
         //Trigger Event to allow plugins to modify fields before being saved to the database
@@ -218,27 +212,25 @@ class MessageController extends BaseController
         }
 
         if($this->formModel->send_email && $event->sendMessage) {
-            if (!$plugin->getMailer()->send($this->formModel, $senderValues)) {
-                if ($request->isAjax) {
-                    return $this->asJson(['errors' => $errors]);
+            $mailer = $plugin->getMailer();
+            if (! $mailer->send($this->formModel, $senderValues)) {
+                if (! $message->id) {
+                    // Nobody would ever see this message, the visitor needs to know
+                    $this->_discardUploads($event->message);
+                    return $this->_errorResponse([
+                        'form' => [Craft::t('wheelform', 'Your message could not be sent, please try again later.')],
+                    ]);
                 }
 
-                Craft::$app->getSession()->setError(Craft::t('wheelform',
-                    'There was a problem with your submission, please check the form and try again!'));
-                Craft::$app->getSession()->setFlash('wheelformError', Craft::t('wheelform',
-                    'There was a problem with your submission, please check the form and try again!'));
-
-                Craft::$app->getUrlManager()->setRouteParams([
-                    'variables' => [
-                        'values' => $request->post(),
-                    ]
-                ]);
-
-                return null;
+                // The entry is saved, the email can be sent again from the control panel
+                $message->setEmailFailures($mailer->getFailures());
+                $message->save(false);
             }
         }
 
-        $success_message = $this->settings->success_message;
+        // Settings are empty until they are saved for the first time
+        $success_message = $this->settings->success_message
+            ?: Craft::t('wheelform', 'Thank You! we will review your submission shortly.');
 
         if (! empty($this->formModel->options['submit_message'])) {
             // get submit_message tags
@@ -303,6 +295,45 @@ class MessageController extends BaseController
         return $this->redirectToEventUrl($responseEvent->redirect, $message);
     }
 
+    /**
+     * @param array $errors
+     * @return YiiResponse|null
+     */
+    private function _errorResponse(array $errors): ?YiiResponse
+    {
+        $request = Yii::$app->request;
+        $response = [
+            'values' => $request->post(),
+            'errors' => $errors,
+            'wheelformErrors' => $errors,
+            'success' => false,
+        ];
+
+        if ($request->isAjax) {
+            return $this->asJson($response);
+        }
+
+        Craft::$app->getUrlManager()->setRouteParams([
+            'variables' => $response,
+        ]);
+        // Set errors for next session
+        (new FormService(['id' => $this->formModel->id]))->setErrors($errors);
+
+        return null;
+    }
+
+    /**
+     * @param mixed $messageValues
+     */
+    private function _discardUploads($messageValues): void
+    {
+        foreach (is_array($messageValues) ? $messageValues : [] as $messageValue) {
+            if ($messageValue instanceof MessageValue) {
+                $messageValue->discardUpload();
+            }
+        }
+    }
+
     protected function validateRecaptcha(string $userRes, string $secret)
     {
         $url = "https://www.google.com/recaptcha/api/siteverify";
@@ -348,7 +379,7 @@ class MessageController extends BaseController
      * @return YiiResponse
      * @throws BadRequestHttpException if the redirect param was tampered with
      */
-    protected function redirectToEventUrl(string $url = null, $object = null, string $default = null): YiiResponse
+    protected function redirectToEventUrl(?string $url = null, $object = null, ?string $default = null): YiiResponse
     {
         if ($url === null) {
             if ($default !== null) {

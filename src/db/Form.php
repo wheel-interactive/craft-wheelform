@@ -11,6 +11,22 @@ use yii\validators\EmailValidator;
 //Using Active Record because it extends Models.
 //__get() in BaseActiveRecord does not allow properties to be predefined it sets them to null;
 // Moved on from Craft/db/ActiveRecord because they make changes to default Yii2 behavior
+/**
+ * @property int $id
+ * @property int $site_id
+ * @property string $name
+ * @property string $to_email
+ * @property int $active
+ * @property int $send_email
+ * @property int $recaptcha
+ * @property int $save_entry
+ * @property \wheelform\models\helpers\JsonField $options
+ * @property FormField[] $fields
+ * @property Message[] $entries
+ * @property string $dateCreated
+ * @property string $dateUpdated
+ * @property string $uid
+ */
 class Form extends BaseActiveRecord
 {
     protected $_entryCount;

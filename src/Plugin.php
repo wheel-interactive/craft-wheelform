@@ -27,7 +27,7 @@ class Plugin extends BasePlugin
 
     public $controllerNamespace = "wheelform\\controllers";
 
-    public string $schemaVersion = '2.0.0';
+    public string $schemaVersion = '2.1.0';
 
     public function init()
     {
