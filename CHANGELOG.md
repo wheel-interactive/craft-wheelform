@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 3.2.4 - 2026-12-30
+
+### Changed
+- Repository links, the plugin moved to https://github.com/wheel-interactive/craft-wheelform
+
 ## 3.2.3 - 2026-12-15
 
 ### Security
