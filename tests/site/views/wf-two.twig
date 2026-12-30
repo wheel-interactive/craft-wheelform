@@ -1,0 +1,11 @@
+{# Two forms on one page #}
+<!doctype html><html lang="en"><head><title>Two forms</title></head><body><main>
+{% for id in craft.app.request.getQueryParam('forms')|split(',') %}
+{% set form = wheelform.getForm({ id: id }) %}
+<section id="form-{{ id }}">
+{{ form.open('') }}
+{% for field in form.fields %}{{ field.render() }}{% endfor %}
+{{ form.close() }}
+</section>
+{% endfor %}
+</main></body></html>

@@ -1,0 +1,4 @@
+<!doctype html><html><body>DONE id={{ craft.app.request.getQueryParam('id') }}
+flash=[{{ craft.app.session.getFlash('wheelformSuccess') }}] form=[{{ craft.app.session.getFlash('wheelformSubmittedForm') }}]
+{% set last = wheelform.lastSubmission %}{% if last %}last={{ last.id }} date={{ last.date|date('Y') }} {% for f in last.fields %}{{ f.name }}={{ f.value is iterable ? f.value|join(',') : f.value }};{% endfor %}{% endif %}
+</body></html>

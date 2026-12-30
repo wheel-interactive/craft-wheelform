@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Run from the test site folder, see tests/README.md -->
+<phpunit bootstrap="tests/bootstrap.php" colors="true" cacheResult="false" displayDetailsOnTestsThatTriggerWarnings="true">
+    <testsuites>
+        <testsuite name="wheelform">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

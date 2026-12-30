@@ -1,0 +1,9 @@
+{% set form = wheelform.getForm({ id: craft.app.request.getQueryParam('form') ?: craft.app.request.getBodyParam('form_id'), redirect: '/wf-done?id={id}', attributes: {class: 'my-form'}, submitButton: {type: 'button', label: 'Go'} }) %}
+<!doctype html><html><head>{{ wheelform.metaTags() }}</head><body>
+<div id="errors">{{ form.getErrors()|json_encode|raw }}</div>
+{{ form.open('') }}
+{% for field in form.fields %}{{ field.render() }}
+{% endfor %}
+{{ form.close() }}
+<div id="meta">{{ form.name }}|{{ form.isActive ? 'active' : 'inactive' }}|{{ form.honeypot }}</div>
+</body></html>
