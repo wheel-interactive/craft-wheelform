@@ -12,8 +12,8 @@
         "Wheel Form"
     ],
     "support": {
-        "docs": "https://github.com/xpertbot/craft-wheelform/blob/master/README.md",
-        "issues": "https://github.com/xpertbot/craft-wheelform/issues"
+        "docs": "https://github.com/wheel-interactive/craft-wheelform/blob/master/README.md",
+        "issues": "https://github.com/wheel-interactive/craft-wheelform/issues"
     },
     "license": "MIT",
     "authors": [
@@ -35,9 +35,9 @@
         "handle": "wheelform",
         "hasCpSettings": true,
         "hasCpSection": true,
-        "changelogUrl": "https://github.com/xpertbot/craft-wheelform/CHANGELOG.md",
+        "changelogUrl": "https://raw.githubusercontent.com/wheel-interactive/craft-wheelform/master/CHANGELOG.md",
         "components": {
-            "mailer": "Wheelform\\Mailer"
+            "mailer": "wheelform\\Mailer"
         }
     },
     "minimum-stability": "dev",

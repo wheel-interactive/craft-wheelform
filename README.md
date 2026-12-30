@@ -535,7 +535,7 @@ if (contactForm) {
 If using getCrsfInput() make sure you are submitting it with the rest of your form.
 
 #### Recaptcha with Ajax
-If implementing Recaptcha with Ajax, keep in mind that it is necessary after each Ajax request to refresh the recaptcha token to avoid an invalid recaptcha validation error (see issue [242](https://github.com/xpertbot/craft-wheelform/issues/242)).
+If implementing Recaptcha with Ajax, keep in mind that it is necessary after each Ajax request to refresh the recaptcha token to avoid an invalid recaptcha validation error (see issue [242](https://github.com/wheel-interactive/craft-wheelform/issues/242)).
 
 Example using Fetch API:
 ```js
