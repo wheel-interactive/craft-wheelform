@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 4.1.0 - 2026-12-30
+
+### Added
+- Entries show when their email was not sent, and it can be sent again.
+
+### Changed
+- Forms are no longer saved when a field is invalid, the errors are shown on the field. Before, these fields were dropped.
+- Field names must be unique in the form, and can only have letters, numbers, dashes and underscores.
+- Emails are sent from the system email address when the plugin has no From Email.
+- Files are stored once the whole submission is valid. File values are an `UploadedFile` on the `afterValidate` event when the submission has errors.
+
+### Security
+- The path of uploaded files on the server is no longer in the Ajax response and `wheelform.lastSubmission`.
+
+### Fixed
+- Options and names that look like numbers being changed by the form builder, like `0123` to `123`.
+- New fields being duplicated when saving a form twice.
+- Form builder not showing an error when saving fails.
+- Submissions failing with an error when the email can't be sent.
+- Uploaded files not being attached to emails when the volume has a subpath.
+- Entries page error when an uploaded file was deleted.
+- Files being kept when the submission was not valid.
+- Upload errors being saved as the value of the field.
+- Error submitting a form when the plugin settings have never been saved.
+
 ## 4.0.5 - 2026-12-15
 
 ### Security
