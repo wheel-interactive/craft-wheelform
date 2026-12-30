@@ -6,6 +6,21 @@ use wheelform\behaviors\JsonFieldBehavior;
 use wheelform\validators\JsonValidator;
 use wheelform\behaviors\FormFieldBehavior;
 
+/**
+ * @property int $id
+ * @property int $form_id
+ * @property string $name
+ * @property string $type
+ * @property int $required
+ * @property int $index_view
+ * @property int $order
+ * @property int $active
+ * @property \wheelform\models\helpers\JsonField $options
+ * @property Form $form
+ * @property string $dateCreated
+ * @property string $dateUpdated
+ * @property string $uid
+ */
 class FormField extends BaseActiveRecord
 {
 
@@ -38,12 +53,14 @@ class FormField extends BaseActiveRecord
         return [
             ['id', 'unique', 'message' => Craft::t('wheelform', '{attribute}:{value} already exists!')],
             ['name', 'required', 'message' => Craft::t('wheelform', 'Name cannot be blank.')],
-            ['name', 'string'],
+            ['name', 'string', 'max' => 255],
+            ['name', 'match', 'pattern' => '/^[A-Za-z0-9_-]+\z/', 'message' => Craft::t('wheelform', 'Name can only have letters, numbers, dashes and underscores.')],
             ['form_id', 'integer', 'message' => Craft::t('wheelform', 'Form Id must be a number.')],
             [['required', 'index_view', 'active', 'order'], 'integer', 'integerOnly' => true, 'min' => 0,
                 'message' => Craft::t('wheelform', '{attribute} must be a number.')],
             [['active'], 'default', 'value' => 1],
             [['required', 'index_view'], 'default', 'value' => 0],
+            ['type', 'required'],
             ['type', 'in', 'range' => array_keys($this->getFieldTypeClasses())],
             ['options', JsonValidator::class],
         ];

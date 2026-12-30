@@ -45,7 +45,7 @@
 
                         <component
                             v-for="(field, index) in form.fields"
-                            :key="index"
+                            :key="field.key"
                             :index="index"
                             :name="field.name"
                             :required="field.required"
@@ -55,7 +55,7 @@
                             :type="field.type"
                             :errors="field.errors"
                             :isActive="field.isActive"
-                            @delete-field="form.fields.splice(index, 1)"
+                            @delete-field="deleteField(index)"
                             @update-field-property="updateFieldProperty"
                             @update-field-option="handleFieldOptionChange"
                             :is="field.fieldComponent">
@@ -85,7 +85,7 @@
         <div class="field action-buttons wheelform-container">
             <div class="row">
                 <div class="col">
-                    <button @click.prevent="handleSaveSettings" class="btn submit">{{'Save'|t('wheelform')}}</button>
+                    <button @click.prevent="handleSaveSettings" :disabled="isSaving || isLoading" class="btn submit">{{'Save'|t('wheelform')}}</button>
                     <a :href="getBackUrl" class="btn primary">{{'Back'|t('wheelform')}}</a>
                 </div>
                 <div class="col">
@@ -110,7 +110,9 @@ export default {
     },
     data() {
         return {
-            nextFieldIndex: 0,
+            nextFieldKey: 1,
+            isLoading: true,
+            isSaving: false,
             fieldTypes: [],
             currentView: 'loading',
             cpUrl: '',
@@ -139,12 +141,13 @@ export default {
         this.fieldTypes = window.Wheelform.fieldTypes;
 
         if (! form_id) {
+            this.isLoading = false;
             this.currentView = 'form';
         } else {
             axios.get(this.cpUrl + '?action=wheelform/form/get-settings&form_id='+form_id+'&'+this.getCpUrlQuery(false))
             .then((res) => {
                 if(res.data) {
-                    const form = JSON.parse(res.data);
+                    const form = res.data;
                     if(form) {
                         form.options = Object.assign(this.getDefaultFormOptions(), form.options);
                         //parse fields
@@ -169,17 +172,20 @@ export default {
                                 }
                             });
 
+                            form.fields[index].key = this.nextFieldKey++;
                             form.fields[index].isActive = 0;
                             form.fields[index].errors = {};
                             form.fields[index].config = fieldType.config;
                             form.fields[index].options = fieldOptions;
                         }
-                        this.nextFieldIndex = form.fields.length;
                         this.form = form;
                     }
                 }
-                this.currentView = 'form';
-            });
+                this.isLoading = false;
+                if (this.currentView == 'loading') {
+                    this.currentView = 'form';
+                }
+            }).catch(this.handleRequestError);
         }
     },
     computed: {
@@ -198,6 +204,7 @@ export default {
     methods: {
         clone(fieldType) {
             let field = this.deepClone(fieldType);
+            field.key = this.nextFieldKey++;
             field.isActive = 0;
             field.errors = {};
             field.options = this.getOptionsFromConfig(fieldType.config);
@@ -233,29 +240,43 @@ export default {
         {
             return this.getSortList();
         },
-        validateFieldName(userInput)
+        getFieldNameError(field)
         {
-            let result = this.form.fields.filter((field) => {
-                return field.name === userInput;
-            });
+            const name = field.name.toString().trim();
 
-            if(result.length > 0)
-            {
-                return Craft.t('wheelform', 'Name is not unique')
+            if (! name) {
+                return Craft.t('wheelform', 'Name cannot be blank.');
             }
 
-            if(userInput.indexOf(' ') >= 0){
-                return Craft.t('wheelform', 'Name contains whitespaces')
+            if (! /^[A-Za-z0-9_-]+$/.test(name)) {
+                return Craft.t('wheelform', 'Name can only have letters, numbers, dashes and underscores.');
+            }
+
+            // Only the later one is wrong, same as when saving
+            const first = this.form.fields.find((f) => f.name.toString().trim() === name);
+            if (first !== field) {
+                return Craft.t('wheelform', 'Name is not unique');
             }
 
             return null;
         },
+        validateFieldNames()
+        {
+            this.form.fields.forEach((field) => {
+                this.$set(field, 'errors', Object.assign({}, field.errors, {name: this.getFieldNameError(field)}));
+            });
+        },
         updateFieldProperty(index, property, value)
         {
-            if(property == 'name') {
-                this.form.fields[index].errors.name = this.validateFieldName(value);
-            }
             this.form.fields[index][property] = value;
+            if(property == 'name') {
+                this.validateFieldNames();
+            }
+        },
+        deleteField(index)
+        {
+            this.form.fields.splice(index, 1);
+            this.validateFieldNames();
         },
         activeTabClasses(view) {
             return {
@@ -263,15 +284,13 @@ export default {
             }
         },
         getCorrectName(field) {
-            let result = this.form.fields.filter((f) => {
-                return f.type == field.type;
-            });
-
-            if (result.length == 0 ) {
-                return field.name;
-            } else {
-                return field.name + '_' + (result.length + 1);
+            const names = this.form.fields.map((f) => f.name.toString());
+            let name = field.name;
+            for (let i = 2; names.includes(name); i++) {
+                name = field.name + '_' + i;
             }
+
+            return name;
         },
         getOptionsFromConfig(config = []) {
             let options = {};
@@ -287,8 +306,8 @@ export default {
         },
         getSortList()
         {
-            let fields = this.form.fields.map(function(item, index) {
-                return item.order = index + 1;
+            this.form.fields.forEach((item, index) => {
+                item.order = index + 1;
             });
         },
 
@@ -328,13 +347,24 @@ export default {
                 'X-CSRF-Token': Craft.csrfTokenValue,
             };
 
+            this.getSortList();
+            this.isSaving = true;
+            // The list can change before the response arrives
+            const fields = this.form.fields.slice();
+
             axios.post(this.cpUrl + "/wheelform/form/save" + this.getCpUrlQuery(), this.form, {headers: headers})
                 .then((res) => {
                     const success = res.data.success;
                     if(success) {
                         this.form.id = res.data.form_id;
+                        // New fields need their ID, saving again would create them twice
+                        fields.forEach((field, index) => {
+                            this.$set(field, 'id', res.data.fields[index].id);
+                            this.$set(field, 'errors', {});
+                        });
                         toastr.success('Success', res.data.message);
                     } else {
+                        this.showFieldErrors(fields, res.data.fieldErrors || {});
                         let msg = "";
                         const errors = res.data.errors;
                         for(let prop in errors) {
@@ -342,9 +372,32 @@ export default {
                         }
                         toastr.error("Error", msg);
                     }
-                }).catch((error) => {
-                    console.log(error);
+                })
+                .catch(this.handleRequestError)
+                .then(() => {
+                    this.isSaving = false;
                 });
+        },
+        showFieldErrors(fields, fieldErrors)
+        {
+            fields.forEach((field, index) => {
+                const errors = {};
+                Object.keys(fieldErrors[index] || {}).forEach((property) => {
+                    errors[property] = fieldErrors[index][property].join(' ');
+                });
+                this.$set(field, 'errors', errors);
+                if (Object.keys(errors).length > 0) {
+                    field.isActive = true;
+                    this.currentView = 'field';
+                }
+            });
+        },
+        handleRequestError(error)
+        {
+            console.error(error);
+            const data = error.response ? error.response.data : null;
+            const message = (data && data.message) ? data.message : Craft.t('wheelform', 'Something went wrong, nothing was saved. Please try again.');
+            toastr.error("Error", message);
         },
         handleDelete()
         {
@@ -369,9 +422,7 @@ export default {
                             }
                             toastr.error("Error", msg);
                         }
-                    }).catch((error) => {
-                        console.log(error);
-                    });
+                    }).catch(this.handleRequestError);
             }
         },
         handleViewChange(view) {

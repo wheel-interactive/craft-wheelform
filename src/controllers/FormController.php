@@ -9,10 +9,8 @@ use wheelform\db\Form;
 use wheelform\db\FormField;
 use wheelform\helpers\ExportHelper;
 use wheelform\models\tools\ImportFile;
-use Yii;
 use yii\base\Exception;
 use yii\helpers\Json;
-use yii\web\Response;
 use yii\web\HttpException;
 
 class FormController extends BaseController
@@ -110,73 +108,72 @@ class FormController extends BaseController
             $form = new Form();
         }
 
-        $form->name = $data['name'];
-        $form->to_email = $data['to_email'];
-        $form->active = $data['active'];
-        $form->send_email = $data['send_email'];
-        $form->recaptcha = $data['recaptcha'];
-        $form->save_entry = $data['save_entry'];
-        $form->options = $data['options'];
+        $form->name = trim((string) ($data['name'] ?? ''));
+        $form->to_email = $data['to_email'] ?? '';
+        $form->active = $data['active'] ?? 0;
+        $form->send_email = $data['send_email'] ?? 0;
+        $form->recaptcha = $data['recaptcha'] ?? 0;
+        $form->save_entry = $data['save_entry'] ?? 1;
+        $form->options = $data['options'] ?? [];
         $form->site_id = Craft::$app->sites->currentSite->id;
 
-        $result = $form->save();
-
-        if(! $result){
-            return $this->asJson(['success' => false, 'errors' => $form->getErrors()]);
+        // Fields are left alone when they are not part of the request
+        $hasFields = isset($data['fields']) && is_array($data['fields']);
+        $fields = [];
+        $fieldErrors = [];
+        if ($hasFields) {
+            [$fields, $fieldErrors] = $this->populateFields($form, $data['fields']);
         }
 
-        //Rebuild fields
-        $oldFields = FormField::find()->select('id')->where(['form_id' => $form->id])->all();
-        $newFields = $data['fields'];
-        //Get ID of fields that are missing on the oldFields compared to newfields
-        $toDeleteIds = $this->getToDeleteIds($oldFields, $newFields);
-
-        if(! empty($newFields)) {
-            foreach($newFields as $field) {
-                //If field name is empty skip it, but don't delete it, only delete it if delete icon is clicked.
-                if(empty($field['name'])) continue;
-
-                if(isset($field['id']) && intval($field['id']) > 0) {
-                    //update Field Values, only fields from this form
-                    $formField = FormField::find()->where(['id' => $field['id'], 'form_id' => $form->id])->one();
-                    if(! empty($formField)) {
-                        $formField->setAttributes($field, false);
-                        $formField->form_id = $form->id;
-
-                        if($formField->validate()){
-                            $formField->save();
-                        }
-                    }
-                } else {
-                    //unassign id to not autopopulate it on model; PostgreSQL doesn't like set ids
-                    unset($field['id']);
-
-                    // new field
-                    $formField = new FormField();
-                    $formField->setAttributes($field, false);
-
-                    if($formField->save()) {
-                        $form->link('fields', $formField);
-                    }
-                }
+        $isValid = $form->validate();
+        if (! $isValid || ! empty($fieldErrors)) {
+            $errors = $form->getErrors();
+            if (! empty($fieldErrors)) {
+                $errors['fields'] = [Craft::t('wheelform', 'Some fields have errors. Nothing was saved.')];
             }
+            return $this->asJson([
+                'success' => false,
+                'errors' => $errors,
+                'fieldErrors' => (object) $fieldErrors,
+            ]);
         }
 
-        if(! empty($toDeleteIds))
-        {
-            $db = Craft::$app->getDb();
-            $db->createCommand()->update(
-                FormField::tableName(),
-                [
-                    'active' => 0,
-                    'required' => 0,
-                    'index_view' => 0,
-                ],
-                "id IN (".implode(', ', $toDeleteIds).")"
-            )->execute();
+        $removedIds = [];
+        if ($hasFields && ! $form->isNewRecord) {
+            $removedIds = array_diff(
+                FormField::find()->select('id')->where(['form_id' => $form->id])->column(),
+                array_map(fn($field) => $field->id, $fields)
+            );
         }
 
-        return $this->asJson(['success' => true, 'message' =>  Craft::t('wheelform', 'Form saved.'), 'form_id' => $form->id]);
+        $transaction = Craft::$app->getDb()->beginTransaction();
+        try {
+            $form->save(false);
+
+            foreach ($fields as $field) {
+                $field->form_id = $form->id;
+                $field->save(false);
+            }
+
+            if (! empty($removedIds)) {
+                // Removed fields are only hidden, their values are still needed by old entries.
+                // Updated by ID, a wider condition locks the fields of other forms
+                FormField::updateAll(['active' => 0, 'required' => 0, 'index_view' => 0], ['id' => $removedIds]);
+            }
+
+            $transaction->commit();
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            throw $e;
+        }
+
+        return $this->asJson([
+            'success' => true,
+            'message' =>  Craft::t('wheelform', 'Form saved.'),
+            'form_id' => $form->id,
+            // Same order as the request, new fields need their ID for the next save
+            'fields' => array_map(fn($field) => ['id' => $field->id], $fields),
+        ]);
     }
 
     public function actionDelete()
@@ -228,11 +225,12 @@ class FormController extends BaseController
             'id' => $form->id,
             'name' => $form->name,
             'to_email' => $form->to_email,
-            'active' => $form->active,
-            'send_email' => $form->send_email,
-            'recaptcha' => $form->recaptcha,
-            'save_entry' => $form->save_entry,
+            'active' => (int) $form->active,
+            'send_email' => (int) $form->send_email,
+            'recaptcha' => (int) $form->recaptcha,
+            'save_entry' => (int) $form->save_entry,
             'options' => (!empty($form->options) ? json_decode($form->options) : NULL),
+            'fields' => [],
         ];
 
         foreach($form->fields as $field) {
@@ -241,20 +239,16 @@ class FormController extends BaseController
                 'form_id' => $field->form_id,
                 'name' => $field->name,
                 'type' => $field->type,
-                'required' => $field->required,
-                'index_view' => $field->index_view,
-                'order' => $field->order,
-                'active' => $field->active,
+                'required' => (int) $field->required,
+                'index_view' => (int) $field->index_view,
+                'order' => (int) $field->order,
+                'active' => (int) $field->active,
                 'options' => (!empty($field->options) ? json_decode($field->options) : NULL),
                 'fieldComponent' => $field->model->fieldComponent,
             ];
         }
 
-        $response = Yii::$app->getResponse();
-        $response->format = Response::FORMAT_JSON;
-        $response->data = json_encode($data, JSON_NUMERIC_CHECK);
-
-        return $response;
+        return $this->asJson($data);
     }
 
     public function actionExportFields()
@@ -360,24 +354,45 @@ class FormController extends BaseController
         return $this->sendDownload($filename.'.json');
     }
 
-    protected function getToDeleteIds(array $oldFields, array $newFields): array
+    /**
+     * Creates or updates the field models of the form, without saving them
+     * @param Form $form
+     * @param array $rows
+     * @return array{0: FormField[], 1: array} models, and errors by position
+     */
+    protected function populateFields(Form $form, array $rows): array
     {
-        $toDelete = [];
+        $existing = $form->isNewRecord ? [] : FormField::find()->where(['form_id' => $form->id])->indexBy('id')->all();
+        $fields = [];
+        $errors = [];
+        $names = [];
 
-        if(! empty($oldFields))
-        {
-            foreach($oldFields as $field)
-            {
-                $index = array_search($field->id, array_column($newFields, 'id'));
+        foreach (array_values($rows) as $i => $row) {
+            $id = (int)($row['id'] ?? 0);
+            // id and form_id are never taken from the request; PostgreSQL doesn't like set ids
+            $attributes = array_intersect_key($row, array_flip([
+                'name', 'type', 'required', 'index_view', 'order', 'active', 'options',
+            ]));
 
-                // $index is missing add field->id to toDelete array
-                if($index === false)
-                {
-                    $toDelete[] = strval($field->id);
-                }
+            if ($id > 0 && ! isset($existing[$id])) {
+                $errors[$i]['name'] = [Craft::t('wheelform', 'This field no longer exists, reload the page.')];
+                continue;
             }
+
+            $field = $id > 0 ? $existing[$id] : new FormField();
+            $field->setAttributes($attributes, false);
+            $field->name = trim((string) $field->name);
+
+            if (! $field->validate()) {
+                $errors[$i] = $field->getErrors();
+            } elseif (isset($names[$field->name])) {
+                $errors[$i]['name'] = [Craft::t('wheelform', 'Name is not unique')];
+            }
+
+            $names[$field->name] = true;
+            $fields[] = $field;
         }
 
-        return $toDelete;
+        return [$fields, $errors];
     }
 }
