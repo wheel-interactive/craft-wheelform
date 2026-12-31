@@ -89,7 +89,7 @@ class ExportHelper
 
         $fp = fopen($file, 'w+');
         //Add Headers
-        fputcsv($fp, array_values($headers));
+        $this->_putRow($fp, array_values($headers));
         foreach ($message_array as $m) {
             $row = [];
             foreach (array_keys($headers) as $id) {
@@ -125,7 +125,7 @@ class ExportHelper
                         break;
                 }
             }
-            fputcsv($fp, $row);
+            $this->_putRow($fp, $row);
         }
         fclose($fp);
 
@@ -144,5 +144,22 @@ class ExportHelper
         fclose($fp);
 
         return $file;
+    }
+
+    /**
+     * Spreadsheets run cells that start with these characters as formulas, a quote makes them text.
+     * Numbers and phone numbers stay as they are.
+     */
+    private function _putRow($fp, array $row)
+    {
+        $row = array_map(function($value) {
+            $value = (string)$value;
+            $isFormula = preg_match('/^[=+\-@\t\r\n]/', $value) && ! preg_match('/^[+\-]?[\d\s().,\-]+$/', $value);
+
+            return $isFormula ? "'" . $value : $value;
+        }, $row);
+
+        // Without an escape character, a backslash before a quote would end the cell
+        fputcsv($fp, $row, ',', '"', "\0");
     }
 }
