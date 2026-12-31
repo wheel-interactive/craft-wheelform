@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { db: mysql, port: 3306 }
+          - { db: pgsql, port: 5432 }
+    env:
+      SITE: /tmp/wheelform-site
+      SITE_URL: http://127.0.0.1:8899
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: wheelform_test }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-retries=20
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: root, POSTGRES_PASSWORD: root, POSTGRES_DB: wheelform_test }
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -d wheelform_test" --health-interval=5s --health-retries=20
+      mailpit:
+        image: axllent/mailpit
+        ports: ['1025:1025', '8025:8025']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: intl, pdo_mysql, pdo_pgsql, gd, zip, bcmath
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Create the test site
+        run: tests/setup-site.sh "$SITE"
+        env:
+          DB_DRIVER: ${{ matrix.db }}
+          DB_PORT: ${{ matrix.port }}
+          DB_USER: root
+          DB_PASSWORD: root
+      - name: Start the site
+        run: |
+          cd "$SITE"
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8899 -t web "$GITHUB_WORKSPACE/tests/site/router.php" > /tmp/serve.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-all-errors --silent --output /dev/null "$SITE_URL"
+      - name: PHPUnit
+        run: cd "$SITE" && vendor/bin/phpunit -c "$GITHUB_WORKSPACE/phpunit.xml"
+      - name: Browser tests
+        if: matrix.db == 'mysql'
+        run: |
+          mkdir /tmp/playwright && cd /tmp/playwright
+          npm init -y > /dev/null && npm install --silent @playwright/test
+          npx playwright install --with-deps chromium
+          NODE_PATH=/tmp/playwright/node_modules npx playwright test -c "$GITHUB_WORKSPACE/tests/browser/playwright.config.js"
+      - name: Logs
+        if: failure()
+        run: tail -n 200 "$SITE"/storage/logs/*.log /tmp/serve.log
