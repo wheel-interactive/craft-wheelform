@@ -3,6 +3,7 @@ namespace wheelform\controllers;
 
 use Craft;
 use craft\helpers\App;
+use GuzzleHttp\Exception\GuzzleException;
 use wheelform\events\MessageEvent;
 use wheelform\events\ResponseEvent;
 use wheelform\db\Form;
@@ -107,7 +108,7 @@ class MessageController extends BaseController
                 $recaptcha_secret = App::parseEnv($this->settings->recaptcha_secret);
             }
 
-            if($this->validateRecaptcha($userRes, $recaptcha_secret) == false)
+            if(! is_string($userRes) || $this->validateRecaptcha($userRes, (string)$recaptcha_secret) == false)
             {
                 $errors['recaptcha'] = [Craft::t('wheelform', "The reCAPTCHA wasn't entered correctly. Try again.")];
             }
@@ -346,33 +347,43 @@ class MessageController extends BaseController
             $url = $this->config['google_recaptcha_url'];
         }
 
-        $ipAddress = $_SERVER['REMOTE_ADDR'];
-        if (array_key_exists('HTTP_X_FORWARDED_FOR', $_SERVER)) {
-            $ipParts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            $ipAddress = array_pop($ipParts);
+        if ($secret === '') {
+            Craft::error('Form ' . $this->formModel->id . ' uses reCAPTCHA but the secret key is missing in the plugin settings, all submissions are refused.', __METHOD__);
+            return false;
         }
-        $data = array(
+
+        if ($userRes === '') {
+            return false;
+        }
+
+        $data = [
             'secret' => $secret,
             'response' => $userRes,
-            'remoteip' => $ipAddress,
-        );
-        $options = array(
-            'http' => array (
-                'header' => "Content-Type: application/x-www-form-urlencoded",
-                'method' => 'POST',
-                'content' => http_build_query($data)
-            )
-        );
-        $context = stream_context_create($options);
-        $jsonRes = file_get_contents($url, false, $context);
-
-        $resp = json_decode($jsonRes);
-
-        if ($this->settings['recaptcha_version'] == '3') {
-          return $resp->success && $resp->score >= (float) $this->settings['recaptcha_min_score'];
+        ];
+        // Uses the trusted hosts of the general config
+        $ipAddress = Craft::$app->getRequest()->getUserIP();
+        if ($ipAddress) {
+            $data['remoteip'] = $ipAddress;
         }
 
-        return $resp->success;
+        try {
+            $response = Craft::createGuzzleClient(['timeout' => 10, 'connect_timeout' => 5])->post($url, ['form_params' => $data]);
+            $resp = json_decode((string)$response->getBody());
+        } catch (GuzzleException $exception) {
+            Craft::error('reCAPTCHA could not be checked: ' . $exception->getMessage(), __METHOD__);
+            return false;
+        }
+
+        if (empty($resp->success)) {
+            Craft::warning('reCAPTCHA refused a submission: ' . implode(', ', (array)($resp->{'error-codes'} ?? ['unknown answer'])), __METHOD__);
+            return false;
+        }
+
+        if ($this->settings['recaptcha_version'] == '3') {
+            return ($resp->score ?? 0) >= (float)$this->settings['recaptcha_min_score'];
+        }
+
+        return true;
     }
 
     /**

@@ -46,7 +46,9 @@ class RecaptchaV3Service extends BaseService
         
         var wheelformRecaptchaV3onload = function() {
             grecaptcha.ready(function() {
-                wheelformProcessRecaptchaCallback()
+                wheelformProcessRecaptchaCallback();
+                // Tokens expire after two minutes
+                setInterval(wheelformProcessRecaptchaCallback, 90000);
             });
         }");
         return Template::raw($html);
