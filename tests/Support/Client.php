@@ -72,7 +72,7 @@ class Client
      * Opens a page with the form on it, fills it in and submits it
      * @param array<string, array{0: string, 1: string}> $files name => [filename, contents]
      */
-    public function submit(int $formId, array $values, array $files = [], bool $ajax = true, array $without = []): ResponseInterface
+    public function submit(int $formId, array $values, array $files = [], bool $ajax = true, array $without = [], string $query = ''): ResponseInterface
     {
         $page = (string) $this->http->get("/wf-test?form=$formId")->getBody();
         preg_match_all('/<input type="hidden" name="([^"]+)" value="([^"]*)"/', $page, $matches, PREG_SET_ORDER);
@@ -92,7 +92,7 @@ class Client
             $parts[] = ['name' => $name, 'filename' => $filename, 'contents' => $contents];
         }
 
-        return $this->http->post("/wf-test?form=$formId", [
+        return $this->http->post("/wf-test?form=$formId$query", [
             'headers' => $ajax ? ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'] : [],
             'multipart' => $parts,
         ]);

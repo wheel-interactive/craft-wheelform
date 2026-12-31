@@ -583,6 +583,9 @@ return [
 
 Note: This action cannot be reverted.
 
+### Uninstall
+Uninstalling the plugin deletes all forms, entries and settings from the database. Export the entries you want to keep first, or disable the plugin instead.
+
 ### Custom "From" Address per Form
 Change the "From" Address based on each form, this will overwritte the General email set on the form settings.
 

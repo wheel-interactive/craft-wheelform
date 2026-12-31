@@ -67,7 +67,7 @@ class Form extends BaseActiveRecord
     public function getEntryCount(): int
     {
         if ($this->isNewRecord) {
-            return null; // this avoid calling a query searching for null primary keys
+            return 0; // this avoid calling a query searching for null primary keys
         }
 
         if($this->_entryCount == null)

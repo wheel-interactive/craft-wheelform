@@ -6,4 +6,9 @@
 {% endfor %}
 {{ form.close() }}
 <div id="meta">{{ form.name }}|{{ form.isActive ? 'active' : 'inactive' }}|{{ form.honeypot }}</div>
+{% if craft.app.request.getQueryParam('other') %}
+{% set other = wheelform.getForm({ id: craft.app.request.getQueryParam('other') }) %}
+<div id="other-errors">{{ other.getErrors()|json_encode|raw }}</div>
+<div id="other">{% for field in other.fields %}{{ field.render() }}{% endfor %}</div>
+{% endif %}
 </body></html>

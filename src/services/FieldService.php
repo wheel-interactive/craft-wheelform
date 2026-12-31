@@ -296,7 +296,6 @@ class FieldService extends BaseService
                 $html .= '<div class="wf-consent">';
                 $html .= Html::checkbox($this->name, false, $args);
                 $html .= Html::label(Template::raw($consent_message), $this->getFieldId(), [
-                    'id' => $this->getFieldId(),
                     'class' => 'wf-label',
                 ]);
                 $html .= '</div>';
@@ -310,15 +309,17 @@ class FieldService extends BaseService
                 $html .= '<div class="wf-select">';
                 $html .= "<label for=\"{$this->getFieldId()}\" class=\"wf-label\">{$this->getLabel()}</label>";
                 $html .= "<select id=\"{$this->getFieldId()}\" name=\"{$fieldName}\" class=\"wf-field {$this->fieldClass}\"";
-                $html .= (!empty($this->options->display_required_attribute) ? ' required="required"' : '');
+                $html .= ($this->required && !empty($this->options->display_required_attribute) ? ' required="required"' : '');
                 $html .= (!empty($this->options->multiple) ? ' multiple' : '');
                 $html .= '>';
                 if(!empty($this->options->selectEmpty) && (bool) $this->options->selectEmpty) {
                     $html .= "<option value=\"\"> -- </option>";
                 }
+                $selected = array_map('strval', array_filter((array)$this->value, 'is_scalar'));
                 foreach($this->items as $key => $item) {
                     $itemTranslated = Craft::t('site', $item);
-                    $html .= "<option value=\"{$itemTranslated}\"".( ($itemTranslated == $this->value) ? ' selected="selected"' : '' ). ">{$itemTranslated}</option>";
+                    $itemEncoded = Html::encode($itemTranslated);
+                    $html .= "<option value=\"{$itemEncoded}\"".( in_array((string)$itemTranslated, $selected, true) ? ' selected="selected"' : '' ). ">{$itemEncoded}</option>";
                 }
                 $html .= '</select></div>';
                 break;

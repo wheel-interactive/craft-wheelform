@@ -34,6 +34,11 @@ class FormService extends BaseService
     private $values;
 
     /**
+     * @var string|null
+     */
+    private $_name;
+
+    /**
      * @var boolean
      */
     private $_registerScripts = false;
@@ -82,7 +87,11 @@ class FormService extends BaseService
 
             if(! empty($params['variables']['values']))
             {
-                $this->values = $params['variables']['values'];
+                $values = $params['variables']['values'];
+                // Another form of the page could have been submitted
+                if (empty($values['form_id']) || (int)$values['form_id'] === (int)$this->id) {
+                    $this->values = $values;
+                }
             }
         }
 
@@ -262,7 +271,7 @@ class FormService extends BaseService
 
     public function getName()
     {
-        return $this->instance->name;
+        return $this->_name ?? $this->instance->name;
     }
 
     /**
@@ -270,7 +279,14 @@ class FormService extends BaseService
      */
     public function getErrors()
     {
-        return Craft::$app->getSession()->getFlash('wheelformErrors', []);
+        $session = Craft::$app->getSession();
+        // Another form of the page could have been submitted
+        $formId = $session->getFlash('wheelformErrorsFormId');
+        if ($formId !== null && (int)$formId !== (int)$this->id) {
+            return [];
+        }
+
+        return $session->getFlash('wheelformErrors', []);
     }
 
     /**
@@ -298,7 +314,7 @@ class FormService extends BaseService
 
     public function setName($value)
     {
-        $this->name = $value;
+        $this->_name = $value;
     }
 
     public function setRedirect($value)
@@ -343,6 +359,7 @@ class FormService extends BaseService
     public function setErrors($errors = [])
     {
         Craft::$app->getSession()->setFlash('wheelformErrors', $errors, true);
+        Craft::$app->getSession()->setFlash('wheelformErrorsFormId', $this->id, true);
     }
 
     // Protected

@@ -75,7 +75,7 @@ class MessageValue extends BaseActiveRecord
                 'extensions' => (empty($this->field->options['extensions']) ? null : $this->field->options['extensions'])],
             ['value', function($attribute, $params, $validator){
                     if(! is_array($this->$attribute)) {
-                        $this->addError($this->field->getLabel().Craft::t('wheelform', ' must be an array.'));
+                        $this->addError($attribute, $this->field->getLabel().Craft::t('wheelform', ' must be an array.'));
                     }
                 }, 'on' => FormField::LIST_SCENARIO
             ],
