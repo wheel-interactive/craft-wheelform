@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 3.2.6 - 2026-12-30
+
+### Changed
+- The Composer package is now `wheel-interactive/craft-wheelform`. Forms, entries and settings stay the same.
+
 ## 3.2.5 - 2026-12-30
 
 ### Security
