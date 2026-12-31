@@ -1,7 +1,9 @@
 <?php
 namespace wheelform\services;
 
+use wheelform\db\FormField;
 use wheelform\db\Message;
+use wheelform\db\MessageValue;
 
 class MessageService extends BaseService
 {
@@ -27,7 +29,7 @@ class MessageService extends BaseService
                         'type' => $v->field->type,
                         'options' => $v->field->options,
                         'order' => $v->field->order,
-                        'value' => $v->value,
+                        'value' => self::_publicValue($v),
                     ]));
                 }
             }
@@ -36,6 +38,25 @@ class MessageService extends BaseService
         parent::__construct();
 
         return $this;
+    }
+
+    /**
+     * Value without the path of the file on the server
+     */
+    private static function _publicValue(MessageValue $messageValue)
+    {
+        if ($messageValue->field->type !== FormField::FILE_SCENARIO || empty($messageValue->value)) {
+            return $messageValue->value;
+        }
+
+        // When the upload failed the value is the error message, it's in the logs
+        $file = json_decode($messageValue->value, true);
+        if (! is_array($file)) {
+            return '';
+        }
+        unset($file['filePath']);
+
+        return json_encode($file);
     }
 
     //Getters
