@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 4.1.1 - 2026-12-30
+
+### Security
+- A file field in the success message only shows the file name. Before, it had the path of the file on the server.
+
 ## 4.1.0 - 2026-12-30
 
 ### Added
