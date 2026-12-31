@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 3.2.7 - 2026-12-30
+
+### Security
+- Exported CSV files no longer have cells that a spreadsheet runs as a formula.
+
 ## 3.2.6 - 2026-12-30
 
 ### Changed
