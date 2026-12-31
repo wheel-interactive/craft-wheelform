@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
+## 2.7.6 - 2026-12-30
+### Security
+- The path of uploaded files on the server is no longer in `wheelform.lastSubmission`.
+
+### Changed
+- Repository links, the plugin moved to https://github.com/wheel-interactive/craft-wheelform
+
 ## 2.7.5 - 2026-12-28
 ### Security
 - Entries and form actions now check the user's form permissions and require a control panel request. (Reported by Samuel)
