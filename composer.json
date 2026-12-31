@@ -1,5 +1,5 @@
 {
-    "name": "xpertbot/craft-wheelform",
+    "name": "wheel-interactive/craft-wheelform",
     "description": "Craft CMS 3 Form administrator with Database integration",
     "type": "craft-plugin",
     "version": "2.7.6",
@@ -23,6 +23,9 @@
     ],
     "require": {
         "craftcms/cms": "^3.0.0-RC1"
+    },
+    "replace": {
+        "xpertbot/craft-wheelform": "self.version"
     },
     "autoload": {
         "psr-4": {
