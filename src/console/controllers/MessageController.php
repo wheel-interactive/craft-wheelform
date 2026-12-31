@@ -5,6 +5,7 @@ use Craft;
 use craft\helpers\DateTimeHelper;
 use wheelform\db\Message;
 use yii\console\Controller;
+use yii\console\ExitCode;
 
 /**
  * Console Command
@@ -17,8 +18,6 @@ class MessageController extends Controller
     public function actionPurge()
     {
         $config = Craft::$app->getConfig()->getConfigFromFile('wheelform');
-        $result = 0;
-
         if(! empty($config) && array_key_exists('purgeMessages', $config) && array_key_exists('purgeMessagesDays', $config)) {
 
             if($config['purgeMessages'] === true && is_numeric($config['purgeMessagesDays'])) {
@@ -28,10 +27,10 @@ class MessageController extends Controller
                 $datetime->setTimezone(new \DateTimeZone('UTC'));
                 $mysqlDate = $datetime->format('Y-m-d H:i:s');
 
-                $result = Message::deleteAll("dateCreated < '{$mysqlDate}'");
+                Message::deleteAll(['<', 'dateCreated', $mysqlDate]);
             }
         }
 
-        return $result;
+        return ExitCode::OK;
     }
 }

@@ -61,10 +61,7 @@ class ExportHelper
 
         $messages = $query->all();
         $formatter = Craft::$app->getFormatter();
-        $headers = [
-            0 => 'id',
-            9999 => 'Date Created',
-        ];
+        $fields = [];
         $message_array = [];
         $total_messages = count($messages);
 
@@ -76,56 +73,27 @@ class ExportHelper
             ];
             foreach ($messages[$i]->value as $v) {
                 $field = $v->field;
-                if (!array_key_exists($field->id, $headers)) {
-                    $headers[$field->id] = $field->label;
-                }
-                $message_array[$i]['fields'][$field->id] = [
-                    'type' => $field->type,
-                    'value' => $v->value,
-                ];
+                $fields[$field->id] = $field;
+                $message_array[$i]['fields'][$field->id] = ['value' => $v->value];
             }
         }
-        ksort($headers);
+        // Same order as the form
+        uasort($fields, fn($a, $b) => [(int)$a->order, $a->id] <=> [(int)$b->order, $b->id]);
 
         $fp = fopen($file, 'w+');
         //Add Headers
-        fputcsv($fp, array_values($headers));
+        $this->_putRow($fp, array_merge(['id'], array_values(array_map(fn($field) => $field->label, $fields)), ['Date Created']));
         foreach ($message_array as $m) {
-            $row = [];
-            foreach (array_keys($headers) as $id) {
-                switch($id) {
-                    case 0:
-                        $row[] = $m['id'];
-                        break;
-                    case 9999:
-                        $row[] = $m['date_created'];
-                        break;
-                    default:
-                        if (array_key_exists($id, $m['fields'])) {
-                            switch ($m['fields'][$id]['type']) {
-                                case 'file':
-                                    if (empty($m['fields'][$id]['value'])) {
-                                        $row[] = '';
-                                    } else {
-                                        $attachment = json_decode($m['fields'][$id]['value']);
-                                        if(! empty($attachment) && !empty($attachment->name)) {
-                                            $row[] = $attachment->name;
-                                        } else {
-                                            $row[] = '';
-                                        }
-                                    }
-                                    break;
-                                default:
-                                    $row[] = $m['fields'][$id]['value'];
-                                    break;
-                            }
-                        } else {
-                            $row[] = '';
-                        }
-                        break;
+            $row = [$m['id']];
+            foreach (array_keys($fields) as $id) {
+                $value = $m['fields'][$id]['value'] ?? '';
+                if ($fields[$id]->type === FormField::FILE_SCENARIO) {
+                    $value = json_decode($value)->name ?? '';
                 }
+                $row[] = $value;
             }
-            fputcsv($fp, $row);
+            $row[] = $m['date_created'];
+            $this->_putRow($fp, $row);
         }
         fclose($fp);
 
@@ -144,5 +112,21 @@ class ExportHelper
         fclose($fp);
 
         return $file;
+    }
+
+    /**
+     * Spreadsheets run cells that start with these characters as formulas, a quote makes them text.
+     * Numbers and phone numbers stay as they are.
+     */
+    private function _putRow($fp, array $row): void
+    {
+        $row = array_map(function($value) {
+            $value = (string)$value;
+            $isFormula = preg_match('/^[=+\-@\t\r\n]/', $value) && ! preg_match('/^[+\-]?[\d\s().,\-]+$/', $value);
+
+            return $isFormula ? "'" . $value : $value;
+        }, $row);
+
+        fputcsv($fp, $row, ',', '"', '');
     }
 }
