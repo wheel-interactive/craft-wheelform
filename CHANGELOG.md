@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 4.1.3 - 2026-12-30
+
+### Security
+- Exported CSV files no longer have cells that a spreadsheet runs as a formula.
+
+### Fixed
+- CSV columns follow the order of the form, and text with `\"` no longer breaks the columns.
+- reCAPTCHA v3 no longer expires on visitors that take more than two minutes. (#212)
+- A reCAPTCHA check that can't be completed is a form error and is logged. Before, it was a server error.
+- Errors and previous values only show on the form that was submitted, when a page has several.
+- Select fields: options with quotes work, multiple values are selected again after an error, and the required attribute is only added to required fields.
+- Consent fields no longer repeat the same ID.
+- List fields show the correct error message.
+- The form name can be set with `form.setConfig()`.
+- `wheelform/message/purge` no longer ends with an error code after deleting messages.
+
 ## 4.1.2 - 2026-12-30
 
 ### Changed
