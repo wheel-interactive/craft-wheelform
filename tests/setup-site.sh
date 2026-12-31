@@ -48,7 +48,7 @@ composer config repositories.wheelform "{\"type\": \"path\", \"url\": \"$PLUGIN\
 composer config minimum-stability dev
 composer config prefer-stable true
 composer config allow-plugins true
-composer require "craftcms/cms:^5.0" "xpertbot/craft-wheelform:*" "vlucas/phpdotenv:*" --no-interaction --no-progress --no-scripts --quiet -W
+composer require "craftcms/cms:^5.0" "wheel-interactive/craft-wheelform:*" "vlucas/phpdotenv:*" --no-interaction --no-progress --no-scripts --quiet -W
 composer require --dev "phpunit/phpunit:^11.5" "guzzlehttp/guzzle:*" --no-interaction --no-progress --no-scripts --quiet
 
 mkdir -p web/uploads templates

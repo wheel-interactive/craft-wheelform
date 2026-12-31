@@ -6,10 +6,10 @@ Free Form Builder with Database Integration, successor of Free Contact Form Plug
 
 
 ## Craft CMS 4.x
-Use `composer require xpertbot/craft-wheelform "^3.2"`
+Use `composer require wheel-interactive/craft-wheelform "^3.2"`
 
 ## Craft CMS 3.x
-Use `composer require xpertbot/craft-wheelform "^2.7"`
+Use `composer require wheel-interactive/craft-wheelform "^2.7"`
 
 ## Requirements
 
@@ -25,7 +25,7 @@ To install the plugin, follow these instructions.
 
 2. Then tell Composer to load the plugin:
 
-        composer require xpertbot/craft-wheelform
+        composer require wheel-interactive/craft-wheelform
 
 3. In the Control Panel, go to Settings → Plugins and click the “Install” button for Wheel Form.
 
