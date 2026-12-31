@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
+## 2.7.8 - 2026-12-30
+### Security
+- Exported CSV files no longer have cells that a spreadsheet runs as a formula.
+
 ## 2.7.7 - 2026-12-30
 ### Changed
 - The Composer package is now `wheel-interactive/craft-wheelform`. Forms, entries and settings stay the same.
