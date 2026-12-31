@@ -51,6 +51,15 @@ class UploadTest extends TestCase
         $this->assertStringNotContainsString('filePath', $html);
     }
 
+    public function testSuccessMessageOnlyShowsTheFileName(): void
+    {
+        $id = $this->uploadForm(['options' => ['submit_message' => 'Thanks [fullname], got [doc].']]);
+
+        $result = $this->decode((new Client())->submit($id, ['fullname' => 'Ann'], ['doc' => ['note.txt', 'hello']]));
+
+        $this->assertMatchesRegularExpression('/^Thanks Ann, got note\w*\.txt\.$/', $result['message']);
+    }
+
     public function testEntryPagesWorkAfterTheFileWasDeleted(): void
     {
         $id = $this->uploadForm();

@@ -49,9 +49,10 @@ class MessageService extends BaseService
             return $messageValue->value;
         }
 
+        // Uploads that failed before 4.1.0 have the error message as value
         $file = json_decode($messageValue->value, true);
         if (! is_array($file)) {
-            return $messageValue->value;
+            return '';
         }
         unset($file['filePath']);
 

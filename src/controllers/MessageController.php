@@ -239,6 +239,10 @@ class MessageController extends BaseController
                 foreach(array_keys($tags) as $t) {
                     if (array_key_exists($t, $senderValues) && !empty($senderValues[$t]['value'])) {
                         $tags[$t] = $senderValues[$t]['value'];
+                        // Only the name, the value has the path of the file on the server
+                        if ($senderValues[$t]['type'] === FormField::FILE_SCENARIO) {
+                            $tags[$t] = json_decode($senderValues[$t]['value'])->name ?? '';
+                        }
                     }
                 }
             }
