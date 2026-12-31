@@ -726,7 +726,7 @@ You can also trigger other custom functionality such as gathering custom field v
 * `reply_to` - Email Address message can be Reply To.
 * `email_html` - Full HTML String that will be sent in the email. This overwrites other email templates.
 
-Example Plugin to handle these events. [wheelformhelper](https://github.com/xpertbot/wheelformhelper)
+Example Plugin to handle these events. [wheelformhelper](https://github.com/wheel-interactive/wheelformhelper)
 
 ### Translations
 New translations can be submitted using the format inside the translations folder. (I will keep "es" translations up to date as much as possible, that can be a good starting point for your translations)
