@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 4.1.4 - 2027-01-01
+
+### Security
+- `form.entries` and `form.entry()` no longer include the path of uploaded files on the server.
+
+### Fixed
+- Deleting a site no longer deletes its forms and entries.
+
 ## 4.1.3 - 2026-12-30
 
 ### Security
