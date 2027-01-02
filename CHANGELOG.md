@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## 3.2.8 - 2027-01-01
+
+Last release for Craft 4, which is no longer supported by Craft.
+
+### Security
+- `form.entries` and `form.entry()` no longer include the path of uploaded files on the server.
+
+### Fixed
+- Deleting a site no longer deletes its forms and entries.
+
 ## 3.2.7 - 2026-12-30
 
 ### Security
