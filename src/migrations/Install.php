@@ -40,7 +40,7 @@ class Install extends Migration
             '{{%wheelform_forms}}',
             [
                 'id' => $this->primaryKey(),
-                'site_id' => $this->integer()->notNull(),
+                'site_id' => $this->integer()->null(),
                 'name' => $this->string()->notNull(),
                 'to_email' => $this->string()->notNull(),
                 'active' => $this->tinyInteger()->notNull()->defaultValue(1),
@@ -117,7 +117,7 @@ class Install extends Migration
             'site_id',
             '{{%sites}}',
             'id',
-            'CASCADE',
+            'SET NULL',
             NULL
         );
 
