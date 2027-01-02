@@ -51,6 +51,18 @@ class UploadTest extends TestCase
         $this->assertStringNotContainsString('filePath', $html);
     }
 
+    public function testServerPathIsNotInTheEntriesOfTheForm(): void
+    {
+        $id = $this->uploadForm();
+        (new Client())->submit($id, ['fullname' => 'Ann'], ['doc' => ['note.txt', 'hello']]);
+
+        $html = html_entity_decode((string) (new Client())->get('/wf-entries', ['form' => $id, 'entry' => $this->lastEntry($id)->id])->getBody());
+
+        $this->assertSame(2, substr_count($html, '"assetId"'));
+        $this->assertSame(2, substr_count($html, 'fullname=Ann'));
+        $this->assertStringNotContainsString('filePath', $html);
+    }
+
     public function testSuccessMessageOnlyShowsTheFileName(): void
     {
         $id = $this->uploadForm(['options' => ['submit_message' => 'Thanks [fullname], got [doc].']]);

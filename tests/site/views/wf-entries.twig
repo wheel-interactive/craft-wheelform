@@ -1,0 +1,6 @@
+{% set form = wheelform.getForm({ id: craft.app.request.getQueryParam('form') }) %}
+{% set entry = form.entry(craft.app.request.getQueryParam('entry')) %}
+<!doctype html><html><body>
+<div id="list">{% for item in form.entries %}{% for field in item.fields %}{{ field.name }}={{ field.value }};{% endfor %}{% endfor %}</div>
+<div id="entry">{% for field in entry.fields %}{{ field.name }}={{ field.value }};{% endfor %}</div>
+</body></html>
