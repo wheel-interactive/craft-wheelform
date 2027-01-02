@@ -2,6 +2,10 @@
 
 namespace wheelform\tests;
 
+use Craft;
+use craft\db\Query;
+use craft\db\Table;
+use craft\helpers\StringHelper;
 use wheelform\tests\Support\Client;
 use wheelform\tests\Support\TestCase;
 
@@ -100,6 +104,23 @@ class EntriesTest extends TestCase
 
         $this->assertSame(0, $code, implode("\n", $output));
         $this->assertSame(1, $this->entryCount($id));
+    }
+
+    public function testDeletingASiteKeepsItsFormsAndEntries(): void
+    {
+        $id = $this->createForm([self::field('fullname')]);
+        (new Client())->submit($id, ['fullname' => 'Ann']);
+        $db = Craft::$app->getDb();
+        $site = (new Query())->from(Table::SITES)->one();
+        unset($site['id']);
+        $db->createCommand()->insert(Table::SITES, ['primary' => false, 'handle' => 'old', 'uid' => StringHelper::UUID()] + $site)->execute();
+        $db->createCommand()->update('{{%wheelform_forms}}', ['site_id' => $db->getLastInsertID(Table::SITES)], ['id' => $id])->execute();
+
+        // Garbage collection does this some time after a site was deleted
+        $db->createCommand()->delete(Table::SITES, ['handle' => 'old'])->execute();
+
+        $this->assertSame(1, $this->entryCount($id));
+        $this->assertSame(200, $this->admin()->get("/admin/wheelform/form/edit/$id")->getStatusCode());
     }
 
     public function testPermissions(): void

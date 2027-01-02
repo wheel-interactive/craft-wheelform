@@ -13,7 +13,7 @@ use yii\validators\EmailValidator;
 // Moved on from Craft/db/ActiveRecord because they make changes to default Yii2 behavior
 /**
  * @property int $id
- * @property int $site_id
+ * @property int|null $site_id
  * @property string $name
  * @property string $to_email
  * @property int $active
