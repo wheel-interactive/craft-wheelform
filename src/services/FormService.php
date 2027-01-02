@@ -404,7 +404,7 @@ class FormService extends BaseService
                 'type' => $v->field->type,
                 'options' => $v->field->options,
                 'order' => $v->field->order,
-                'value' => $v->value,
+                'value' => MessageService::getPublicValue($v),
             ]));
         }
 

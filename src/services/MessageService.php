@@ -29,7 +29,7 @@ class MessageService extends BaseService
                         'type' => $v->field->type,
                         'options' => $v->field->options,
                         'order' => $v->field->order,
-                        'value' => self::_publicValue($v),
+                        'value' => self::getPublicValue($v),
                     ]));
                 }
             }
@@ -43,7 +43,7 @@ class MessageService extends BaseService
     /**
      * Value without the path of the file on the server
      */
-    private static function _publicValue(MessageValue $messageValue)
+    public static function getPublicValue(MessageValue $messageValue)
     {
         if ($messageValue->field->type !== FormField::FILE_SCENARIO || empty($messageValue->value)) {
             return $messageValue->value;
